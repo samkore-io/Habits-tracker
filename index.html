@@ -15,8 +15,11 @@
     <button id="next" aria-label="Next month">&rsaquo;</button>
   </div>
   <div class="top-actions">
-    <button id="today" class="ghost">Today</button>
-    <button id="theme" class="ghost" aria-label="Toggle theme">Theme</button>
+    <div class="seg" role="tablist" aria-label="View">
+      <button id="vMonth" role="tab" class="on">Month</button>
+      <button id="vToday" role="tab">Today</button>
+    </div>
+    <button id="custom" class="ghost">Customize</button>
   </div>
 </header>
 
@@ -28,12 +31,17 @@
     <div><span class="big" id="best">0</span><span class="lbl">Longest streak (days)</span></div>
   </section>
 
-  <section class="panel">
+  <section class="panel today-only" id="todayPanel">
+    <h2 id="todayTitle">Today</h2>
+    <ul id="todayList" class="tlist"></ul>
+  </section>
+
+  <section class="panel month-only">
     <h2>Daily progress</h2>
     <div class="bars" id="bars"></div>
   </section>
 
-  <section class="panel">
+  <section class="panel month-only">
     <div class="panel-head">
       <h2>Subjects</h2>
       <form id="add" autocomplete="off">
@@ -47,16 +55,39 @@
   </section>
 
   <div class="two">
-    <section class="panel">
+    <section class="panel month-only">
       <h2>Weekly overview</h2>
       <div id="weeks"></div>
     </section>
     <section class="panel">
-      <h2>Top subjects</h2>
-      <ol id="top"></ol>
+      <h2>Progress</h2>
+      <div class="prog">
+        <div class="donut" id="donut"></div>
+        <ol id="top"></ol>
+      </div>
     </section>
   </div>
 </main>
+<dialog id="dlg">
+  <form method="dialog">
+    <h2>Customize</h2>
+    <p class="lbl">Background colour</p>
+    <div class="swatches" id="swatches"></div>
+    <label class="row">Custom colour <input type="color" id="bgColor" value="#f2f3f5"></label>
+    <p class="lbl">Pattern</p>
+    <div class="seg" id="patterns">
+      <button type="button" data-p="none">None</button>
+      <button type="button" data-p="dots">Dots</button>
+      <button type="button" data-p="grid">Grid</button>
+      <button type="button" data-p="lines">Lines</button>
+    </div>
+    <label class="row">Dark mode <input type="checkbox" id="darkToggle"></label>
+    <div class="row end">
+      <button type="button" class="ghost" id="resetBg">Reset</button>
+      <button class="primary">Done</button>
+    </div>
+  </form>
+</dialog>
 <script src="app.js"></script>
 </body>
 </html>
