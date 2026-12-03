@@ -13,7 +13,7 @@
       { id: 1, name: 'Mathematics', goal: 20 },
       { id: 2, name: 'Physics', goal: 15 },
       { id: 3, name: 'Reading', goal: 12 }
-    ], checks: {}, theme: null };
+    ], checks: {}, theme: null, mode: 'month', bg: null, pattern: 'none' };
   }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
   const pad = n => String(n).padStart(2, '0');
@@ -81,7 +81,7 @@
         <small>${c.perSub[i]} / <input type="number" min="1" max="31" value="${s.goal}" data-goal="${s.id}" aria-label="Goal for ${esc(s.name)}" style="width:38px;border:0;border-bottom:1px solid var(--line);background:transparent;color:inherit;text-align:center;font:inherit"> days</small></th>`;
       for (let d = 1; d <= c.n; d++) {
         const on = state.checks[keyOf(s.id, c.y, c.m, d)];
-        h += `<td class="d"><button class="cell${on ? ' on' : ''}${d > c.today ? ' future' : ''}" data-s="${s.id}" data-d="${d}" aria-pressed="${!!on}" aria-label="${esc(s.name)}, day ${d}"></button></td>`;
+        h += `<td class="d"><button class="cell${on ? ' on' : ''}" ${d > c.today ? 'disabled' : ''} data-s="${s.id}" data-d="${d}" aria-pressed="${!!on}" aria-label="${esc(s.name)}, day ${d}"></button></td>`;
       }
       const p = pct(c.perSub[i], s.goal);
       h += `<td class="meta">${p}%<div class="meter"><i style="width:${Math.min(p, 100)}%"></i></div></td></tr>`;
@@ -100,12 +100,82 @@
     }
     $('weeks').innerHTML = w;
 
-    // top subjects
-    const ranked = subs.map((s, i) => ({ s, p: pct(c.perSub[i], s.goal) })).sort((a, b) => b.p - a.p).slice(0, 10);
+    // progress: donut + per subject
+    const p = Math.min(100, pct(doneTotal, goalTotal));
+    $('donut').innerHTML = `<svg viewBox="0 0 36 36" role="img" aria-label="${p}% of monthly goal done">
+      <circle class="tr" cx="18" cy="18" r="15.9155"/>
+      <circle class="fg" cx="18" cy="18" r="15.9155" stroke-dasharray="${p} ${100 - p}"/></svg>
+      <div><b>${p}%</b><span>${doneTotal} of ${goalTotal}</span></div>`;
+    const ranked = subs.map((s, i) => ({ s, p: pct(c.perSub[i], s.goal) })).sort((a, b) => b.p - a.p);
     $('top').innerHTML = ranked.length
       ? ranked.map(r => `<li><span>${esc(r.s.name)}</span><em>${r.p}%</em></li>`).join('')
       : '<li class="empty-note">Nothing to rank yet.</li>';
+
+    // today list
+    const now = new Date();
+    $('todayTitle').textContent = now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+    $('todayList').innerHTML = subs.length ? subs.map((s, i) => {
+      const on = state.checks[keyOf(s.id, now.getFullYear(), now.getMonth(), now.getDate())];
+      return `<li><button class="${on ? 'done' : ''}" data-t="${s.id}" aria-pressed="${!!on}">
+        <span class="box"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+        <span><span class="nm">${esc(s.name)}</span><small>${monthCount(s)} / ${s.goal} days this month</small></span></button></li>`;
+    }).join('') : '<li class="empty-note">No subjects yet. Switch to Month view to add one.</li>';
   }
+
+  function monthCount(s) {
+    const now = new Date(), pre = `${s.id}:${now.getFullYear()}-${pad(now.getMonth() + 1)}-`;
+    return Object.keys(state.checks).filter(k => k.startsWith(pre)).length;
+  }
+
+  function applyMode() {
+    document.body.dataset.mode = state.mode;
+    $('vMonth').classList.toggle('on', state.mode === 'month');
+    $('vToday').classList.toggle('on', state.mode === 'today');
+  }
+  function setMode(m) {
+    state.mode = m;
+    if (m === 'today') { view = new Date(); view.setDate(1); }
+    save(); applyMode(); render();
+  }
+
+  // background customisation
+  const PRESETS = ['#f2f3f5', '#efe9df', '#e3ebe4', '#e1ebf5', '#f3e4e6', '#13181f', '#0f1a2b', '#12201a'];
+  const PATTERNS = {
+    none: ['none', 'auto'],
+    dots: ['radial-gradient(rgba(128,128,128,.28) 1px,transparent 1px)', '18px 18px'],
+    grid: ['linear-gradient(rgba(128,128,128,.16) 1px,transparent 1px),linear-gradient(90deg,rgba(128,128,128,.16) 1px,transparent 1px)', '24px 24px'],
+    lines: ['repeating-linear-gradient(45deg,rgba(128,128,128,.14) 0 1px,transparent 1px 12px)', 'auto']
+  };
+  function isDark(hex) {
+    const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+    return (0.299 * r + 0.587 * g + 0.114 * b) < 128;
+  }
+  function setTheme(t) {
+    state.theme = t; document.documentElement.dataset.theme = t;
+    $('darkToggle').checked = t === 'dark';
+  }
+  function applyBg() {
+    const r = document.documentElement.style;
+    if (state.bg) {
+      r.setProperty('--bg', state.bg);
+      r.setProperty('--on-bg', isDark(state.bg) ? '#e6e9ee' : '#1c2430');
+    } else { r.removeProperty('--bg'); r.removeProperty('--on-bg'); }
+    const [img, size] = PATTERNS[state.pattern] || PATTERNS.none;
+    r.setProperty('--pat', img); r.setProperty('--pat-size', size);
+    document.querySelectorAll('#swatches button').forEach(b => b.classList.toggle('on', b.dataset.c === state.bg));
+    document.querySelectorAll('#patterns button').forEach(b => b.classList.toggle('on', b.dataset.p === state.pattern));
+    if (state.bg) $('bgColor').value = state.bg;
+  }
+  function pickBg(c) {
+    state.bg = c; setTheme(isDark(c) ? 'dark' : 'light'); save(); applyBg();
+  }
+  $('swatches').innerHTML = PRESETS.map(c => `<button type="button" data-c="${c}" style="background:${c}" aria-label="Background ${c}"></button>`).join('');
+  $('swatches').addEventListener('click', e => { const b = e.target.closest('button'); if (b) pickBg(b.dataset.c); });
+  $('bgColor').addEventListener('input', e => pickBg(e.target.value));
+  $('patterns').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { state.pattern = b.dataset.p; save(); applyBg(); } });
+  $('darkToggle').addEventListener('change', e => { setTheme(e.target.checked ? 'dark' : 'light'); save(); });
+  $('resetBg').onclick = () => { state.bg = null; state.pattern = 'none'; save(); applyBg(); };
+  $('custom').onclick = () => $('dlg').showModal();
 
   // events
   $('grid').addEventListener('click', e => {
@@ -118,11 +188,20 @@
         save(); render();
       }
     } else if (t.dataset.s) {
+      if (+t.dataset.d > compute().today) return;
       const k = keyOf(t.dataset.s, view.getFullYear(), view.getMonth(), t.dataset.d);
       state.checks[k] ? delete state.checks[k] : state.checks[k] = true;
       save(); render();
     }
   });
+  $('todayList').addEventListener('click', e => {
+    const t = e.target.closest('button'); if (!t) return;
+    const n = new Date(), k = keyOf(t.dataset.t, n.getFullYear(), n.getMonth(), n.getDate());
+    state.checks[k] ? delete state.checks[k] : state.checks[k] = true;
+    save(); render();
+  });
+  $('vMonth').onclick = () => setMode('month');
+  $('vToday').onclick = () => setMode('today');
   $('grid').addEventListener('change', e => {
     if (!e.target.dataset.goal) return;
     const s = state.subjects.find(x => x.id == e.target.dataset.goal);
@@ -138,13 +217,7 @@
   const shift = n => { view.setMonth(view.getMonth() + n); render(); };
   $('prev').onclick = () => shift(-1);
   $('next').onclick = () => shift(1);
-  $('today').onclick = () => { view = new Date(); view.setDate(1); render(); };
-  $('theme').onclick = () => {
-    const dark = matchMedia('(prefers-color-scheme: dark)').matches;
-    const cur = document.documentElement.dataset.theme || (dark ? 'dark' : 'light');
-    state.theme = cur === 'dark' ? 'light' : 'dark';
-    document.documentElement.dataset.theme = state.theme; save();
-  };
-  if (state.theme) document.documentElement.dataset.theme = state.theme;
-  render();
+  if (state.theme) setTheme(state.theme);
+  else $('darkToggle').checked = matchMedia('(prefers-color-scheme: dark)').matches;
+  applyBg(); applyMode(); render();
 })();
